@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>歩数タウン | 歩いて育てる、わたしの街</title>
+<meta name="description" content="歩いた歩数がタウンポイント（TP）に変わる街づくりゲーム。歩いて、建てて、街を大きくしよう。">
+<style>
+  :root{
+    --bg:#f0fdf4; --surface:#ffffff; --surface-alt:#f0fdf4; --border:#d1fae5;
+    --text:#052e16; --dim:#5b7a67; --accent:#059669; --on-accent:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a1f14; --surface:#12291c; --surface-alt:#0e2417; --border:#1e4630;
+      --text:#ecfdf5; --dim:#9db8a8; --accent:#059669; --on-accent:#ffffff;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:42rem; margin:0 auto; padding:0 1rem 2.5rem;}
+  .rounded-font{font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;}
+  button{font-family:inherit; cursor:pointer;}
+  button:disabled{cursor:not-allowed;}
+
+  /* Header */
+  header.sky{
+    background:linear-gradient(to bottom,#38bdf8,#7dd3fc);
+    padding:1rem 1rem 1.25rem; color:#fff;
+  }
+  @media (prefers-color-scheme: dark){
+    header.sky{background:linear-gradient(to bottom,#075985,#0c4a6e);}
+  }
+  header.sky .wrap{padding-bottom:0;}
+  .name-row{display:flex; align-items:center; gap:.5rem;}
+  .name-row h1{font-size:1.25rem; font-weight:800; margin:0; text-shadow:0 1px 2px rgba(0,0,0,.15);}
+  .icon-btn{
+    border:none; border-radius:9999px; background:rgba(255,255,255,.3); color:#fff;
+    width:1.75rem; height:1.75rem; font-size:.8rem; line-height:1;
+  }
+  .level-badge{
+    margin-left:auto; background:rgba(255,255,255,.95); color:#0369a1;
+    border-radius:9999px; padding:.25rem .75rem; font-size:.875rem; font-weight:800; white-space:nowrap;
+  }
+  .name-edit{display:flex; flex:1; gap:.5rem; align-items:center;}
+  .name-edit input{
+    flex:1; min-width:0; border:none; border-radius:.75rem; padding:.4rem .75rem;
+    font-size:1.125rem; font-weight:700; color:#052e16; background:rgba(255,255,255,.95);
+  }
+  .name-edit .save{border:none; border-radius:9999px; background:#059669; color:#fff; padding:.4rem 1rem; font-weight:700;}
+  .steps-row{display:flex; align-items:center; gap:1rem; margin-top:.75rem;}
+  .goal-ring{position:relative; width:128px; height:128px; flex-shrink:0;}
+  .goal-ring svg{width:100%; height:100%; transform:rotate(-90deg);}
+  .goal-ring .center{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .goal-ring .pct{font-size:26px; font-weight:800; line-height:1;}
+  .goal-ring .lbl{font-size:11px; font-weight:700; opacity:.9; margin-top:.25rem;}
+  .today-steps{font-size:42px; font-weight:800; line-height:1.15; text-shadow:0 1px 2px rgba(0,0,0,.15); margin:0;}
+  .today-steps .unit{font-size:1.125rem; font-weight:700; margin-left:.25rem;}
+  .streak-badge{
+    display:inline-block; margin-top:.25rem; background:rgba(249,115,22,.9); color:#fff;
+    border-radius:9999px; padding:.15rem .65rem; font-size:.75rem; font-weight:700;
+  }
+  .chip-row{display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:1rem;}
+  .tp-chip{
+    display:inline-flex; align-items:center; gap:.4rem; background:#fbbf24; color:#451a03;
+    border-radius:9999px; padding:.5rem .9rem; font-size:1rem; font-weight:800;
+    box-shadow:0 1px 3px rgba(0,0,0,.2);
+  }
+  .version-chip{
+    display:inline-flex; align-items:center; background:rgba(255,255,255,.25); color:#fff;
+    border-radius:9999px; padding:.5rem .8rem; font-size:.75rem; font-weight:700;
+  }
+  .notice{
+    margin-top:.75rem; background:rgba(255,255,255,.92); color:#064e3b;
+    border-radius:.75rem; padding:.5rem .75rem; font-size:.875rem; font-weight:700;
+  }
+  .notice:empty{display:none;}
+  .intro{
+    margin-top:.75rem; background:rgba(255,255,255,.92); color:#064e3b;
+    border-radius:.75rem; padding:.5rem .75rem; font-size:.875rem;
+  }
+
+  /* Cards */
+  .card{
+    margin-top:1rem; background:var(--surface); border-radius:1.5rem; padding:1rem;
+    box-shadow:0 1px 2px rgba(0,0,0,.06);
+  }
+  .card h2{font-size:1rem; font-weight:800; margin:0;}
+  .stats{display:flex; justify-content:space-around; text-align:center;}
+  .stats .num{font-size:1.5rem; font-weight:800;}
+  .stats .num .small{font-size:.875rem;}
+  .stats .cap{font-size:.75rem; font-weight:700; color:var(--dim); margin:0 0 .15rem;}
+  .stats .val{margin:0;}
+  .level-line{display:flex; justify-content:space-between; font-size:.75rem; font-weight:700; color:var(--dim); margin-top:.75rem;}
+  .bar{margin-top:.25rem; height:.625rem; border-radius:9999px; background:var(--border); overflow:hidden;}
+  .bar > div{height:100%; border-radius:9999px; background:linear-gradient(to right,#34d399,#a3e635); transition:width .3s;}
+
+  /* Town grid */
+  .town-map{
+    background:linear-gradient(to bottom,#bbf7d0,#86efac);
+    border-radius:1.5rem; padding:.75rem; margin-top:1rem;
+    box-shadow:0 1px 2px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    .town-map{background:linear-gradient(to bottom,#14532d,#052e16);}
+  }
+  .grid{display:grid; gap:.5rem;}
+  .plot{
+    aspect-ratio:1/1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    border-radius:1rem; padding:.25rem; border:none; transition:box-shadow .15s; width:100%;
+  }
+  .plot.empty{
+    border:2px dashed rgba(22,101,52,.4); background:rgba(220,252,231,.5); color:rgba(20,83,45,.6);
+  }
+  @media (prefers-color-scheme: dark){
+    .plot.empty{background:rgba(20,83,45,.4); color:rgba(187,247,208,.6);}
+  }
+  .plot.selected{box-shadow:0 0 0 4px #fbbf24;}
+  .plot .emoji{line-height:1;}
+  .plot .pname{
+    margin-top:.15rem; width:100%; text-align:center; font-size:10px; font-weight:700; line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .map-hint{margin:.5rem 0 0; text-align:center; font-size:.75rem; font-weight:700; color:rgba(20,83,45,.75);}
+  @media (prefers-color-scheme: dark){ .map-hint{color:rgba(220,252,231,.75);} }
+  .expand-box{
+    margin-top:.75rem; background:rgba(255,255,255,.85); border-radius:1rem; padding:.75rem; text-align:center;
+  }
+  @media (prefers-color-scheme: dark){ .expand-box{background:rgba(255,255,255,.1);} }
+  .expand-btn{
+    margin-top:.5rem; display:inline-flex; align-items:center; gap:.4rem; border:none;
+    background:#059669; color:#fff; border-radius:9999px; padding:.6rem 1.25rem;
+    font-size:1rem; font-weight:800; box-shadow:0 1px 3px rgba(0,0,0,.2);
+  }
+  .expand-btn:disabled{opacity:.5;}
+
+  /* Build sheet */
+  .sheet-head{display:flex; align-items:center; gap:.75rem;}
+  .sheet-icon{
+    width:3rem; height:3rem; border-radius:1rem; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;
+  }
+  .demolish-btn{
+    margin-top:.75rem; width:100%; display:flex; align-items:center; justify-content:center; gap:.5rem;
+    border:none; border-radius:9999px; padding:.65rem; font-weight:700; background:#ffe4e6; color:#be123c;
+  }
+  @media (prefers-color-scheme: dark){ .demolish-btn{background:#4c0519; color:#fda4af;} }
+  .demolish-btn:disabled{opacity:.6;}
+  .catalog{list-style:none; margin:.75rem 0 0; padding:0; display:flex; flex-direction:column; gap:.5rem;}
+  .catalog button{
+    display:flex; width:100%; align-items:center; gap:.75rem; text-align:left;
+    border:1px solid var(--border); background:var(--surface-alt); border-radius:1rem; padding:.6rem .75rem; color:var(--text);
+  }
+  .catalog button:disabled{opacity:.45;}
+  .catalog .cicon{
+    width:2.75rem; height:2.75rem; border-radius:.75rem; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0;
+  }
+  .catalog .cmain{flex:1; min-width:0;}
+  .catalog .cname{display:block; font-size:1rem; font-weight:700;}
+  .catalog .cdesc{display:block; font-size:.75rem; color:var(--dim);}
+  .catalog .cstat{display:block; font-size:.75rem; font-weight:700; color:var(--dim);}
+  .catalog .ccost{flex-shrink:0; font-size:.875rem; font-weight:800; color:#d97706;}
+  .catalog .ccost.short{color:var(--dim);}
+  .close-btn{
+    margin-top:.75rem; width:100%; border:none; border-radius:9999px; padding:.5rem;
+    background:var(--border); color:var(--text); font-weight:700;
+  }
+
+  /* Week chart */
+  .week{display:flex; align-items:flex-end; gap:.5rem; height:7rem; margin-top:.75rem;}
+  .week .col{flex:1; display:flex; flex-direction:column; align-items:center; gap:.25rem; height:100%; justify-content:flex-end;}
+  .week .v{font-size:10px; font-weight:700; color:var(--dim); height:.9rem;}
+  .week .b{width:100%; border-radius:.4rem .4rem 0 0; background:#6ee7b7; min-height:3px;}
+  .week .b.today{background:#38bdf8;}
+  .week .w{font-size:.75rem; font-weight:700; color:var(--dim);}
+  .week .w.today{color:#0284c7;}
+  .goal-note{margin:.25rem 0 0; text-align:right; font-size:11px; color:var(--dim);}
+
+  /* Steps record */
+  .steps-form{display:flex; align-items:center; gap:.5rem; margin-top:.5rem;}
+  .steps-form input{
+    flex:1; min-width:0; border:1px solid var(--border); background:var(--surface-alt); color:var(--text);
+    border-radius:.75rem; padding:.5rem .75rem; font-size:1rem;
+  }
+  .steps-form button{
+    flex-shrink:0; border:none; border-radius:9999px; background:var(--accent); color:var(--on-accent);
+    padding:.5rem 1rem; font-weight:700;
+  }
+  .form-note{margin:.25rem 0 0; font-size:.75rem; color:var(--dim);}
+  .recent{list-style:none; margin:.75rem 0 0; padding:0;}
+  .recent li{
+    display:flex; align-items:center; justify-content:space-between; padding:.5rem 0; font-size:.875rem;
+    border-top:1px solid var(--border);
+  }
+  .recent .d{font-weight:700;}
+  .recent .src{margin-left:.5rem; font-size:.75rem; font-weight:400; color:var(--dim);}
+  .recent .s{font-weight:800;}
+
+  /* How to play */
+  .howto p, .howto li{font-size:.875rem; line-height:1.7;}
+  .howto ul{margin:.5rem 0 0; padding-left:1.25rem;}
+  .howto table{width:100%; border-collapse:collapse; margin-top:.5rem; font-size:.8rem;}
+  .howto th, .howto td{border:1px solid var(--border); padding:.3rem .5rem; text-align:left;}
+  .howto th{background:var(--surface-alt);}
+
+  /* Ads */
+  .ad-slot{display:flex; justify-content:center; margin-top:1rem; min-height:60px;}
+  .ad-slot:empty{display:none;}
+
+  footer{margin-top:1.5rem; text-align:center; font-size:.75rem; color:var(--dim); line-height:1.7;}
+</style>
+</head>
+<body>
+
+<header class="sky">
+  <div class="wrap">
+    <div class="name-row" id="nameRow">
+      <h1 id="townName">わたしの街</h1>
+      <button type="button" class="icon-btn" id="renameBtn" aria-label="街の名前を変更">✏️</button>
+      <span class="level-badge" id="levelBadge">Lv.1 開拓地</span>
+    </div>
+    <div class="name-row" id="nameEditRow" style="display:none;">
+      <form class="name-edit" id="renameForm">
+        <input id="nameInput" aria-label="街の名前" maxlength="20">
+        <button type="submit" class="save">保存</button>
+        <button type="button" class="icon-btn" id="renameCancel" aria-label="名前編集をやめる">✕</button>
+      </form>
+    </div>
+
+    <div class="steps-row">
+      <div class="goal-ring" role="img" id="goalRing" aria-label="">
+        <svg viewBox="0 0 128 128">
+          <circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="11"></circle>
+          <circle id="ringFg" cx="64" cy="64" r="52" fill="none" stroke="#ffffff" stroke-width="11"
+                  stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"></circle>
+        </svg>
+        <div class="center"><span class="pct" id="ringPct">0%</span><span class="lbl">今日の目標</span></div>
+      </div>
+      <div style="min-width:0; flex:1;">
+        <p style="margin:0; font-size:.875rem; font-weight:700; opacity:.95;">👣 今日の歩数</p>
+        <p class="today-steps"><span id="todaySteps">0</span><span class="unit">歩</span></p>
+        <p style="margin:0; font-size:.875rem; font-weight:700; opacity:.95;" id="goalLeft">目標 8,000 歩まで あと 8,000 歩</p>
+        <span class="streak-badge" id="streakBadge" style="display:none;"></span>
+      </div>
+    </div>
+
+    <div class="chip-row">
+      <span class="tp-chip">🪙 <span id="tpChip">0</span> TP</span>
+      <span class="version-chip">GitHub版（単体版）― 歩数は手入力のみ</span>
+    </div>
+    <p class="notice" id="notice" role="status"></p>
+    <p class="intro" id="introBox" style="display:none;">
+      まだ歩数がありません。下の「歩数の記録」から今日の歩数を入力すると、歩いた分だけタウンポイント（TP）が貯まって、建物を建てられます。（このGitHub版は単体版のため、ヘルスケアとの自動同期はありません）
+    </p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="ad-slot" id="ad-slot-top">
+<!-- admax -->
+<script src="https://adm.shinobi.jp/s/4107c007bc1c0bb67e95ca371e45a997"></script>
+<!-- admax -->
+  </div>
+
+  <!-- Town stats -->
+  <section class="card" aria-label="街の様子">
+    <div class="stats">
+      <div><p class="cap">👥 人口</p><p class="val num"><span id="statPop">0</span><span class="small">人</span></p></div>
+      <div><p class="cap">❤️ しあわせ度</p><p class="val num" id="statJoy">0</p></div>
+      <div><p class="cap">🔨 建物</p><p class="val num"><span id="statBuildings">0</span><span class="small"> / <span id="statPlots">25</span></span></p></div>
+      <div><p class="cap">👣 累計歩数</p><p class="val num" id="statTotal">0</p></div>
+    </div>
+    <div class="level-line">
+      <span id="levelLine">街レベル 1（開拓地）</span>
+      <span id="levelNext"></span>
+    </div>
+    <div class="bar"><div id="levelBar" style="width:0%"></div></div>
+  </section>
+
+  <!-- Town grid -->
+  <section class="town-map" aria-label="街マップ">
+    <div class="grid" id="grid"></div>
+    <p class="map-hint">空き地をタップして建物を建てよう。建物をタップすると取り壊しもできます。</p>
+    <div id="expandArea"></div>
+  </section>
+
+  <!-- Build / demolish sheet -->
+  <section class="card" id="sheet" aria-label="区画の操作" style="display:none;"></section>
+
+  <!-- Week chart -->
+  <section class="card" aria-label="今週の歩数">
+    <h2>今週の歩数</h2>
+    <div class="week" id="week"></div>
+    <p class="goal-note">1日の目標は 8,000 歩です</p>
+  </section>
+
+  <!-- Manual steps + recent days -->
+  <section class="card" aria-label="歩数の記録">
+    <h2>歩数の記録</h2>
+    <form class="steps-form" id="stepsForm">
+      <input id="stepsInput" aria-label="今日に追加する歩数" inputmode="numeric" placeholder="例: 1500">
+      <button type="submit">今日の歩数に追加</button>
+    </form>
+    <p class="form-note">歩いた歩数をここから今日の歩数に足せます。1歩 = 1 TP として貯まります。</p>
+    <ul class="recent" id="recent"></ul>
+  </section>
+
+  <!-- How to play -->
+  <section class="card howto" aria-label="遊び方">
+    <h2>🚶 遊び方</h2>
+    <ul>
+      <li>歩いた歩数を「歩数の記録」から入力すると、<strong>1歩 = 1 TP</strong>（タウンポイント）が貯まります。</li>
+      <li>貯まったTPで空き地に建物を建てると、人口としあわせ度が増えて街レベルが上がります。</li>
+      <li>建物を取り壊すと、建築費の<strong>30%のTP</strong>が戻ってきます。</li>
+      <li>全部の区画が埋まると、TPを使って街を<strong>1列拡張</strong>できます（初回 5,000 TP、以降 +5,000 TPずつ、最大12列・60区画）。</li>
+      <li>1日の目標は 8,000 歩。毎日歩いて連続記録（ストリーク）を伸ばそう！</li>
+      <li>データはこのブラウザの中（localStorage）に保存されます。端末やブラウザを変えると別の街になります。</li>
+    </ul>
+    <table aria-label="街レベルの一覧">
+      <tr><th>レベル</th><th>名前</th><th>必要なスコア（人口＋しあわせ度）</th></tr>
+      <tr><td>Lv.1</td><td>開拓地</td><td>0</td></tr>
+      <tr><td>Lv.2</td><td>小さな村</td><td>5,025</td></tr>
+      <tr><td>Lv.3</td><td>村</td><td>10,070</td></tr>
+      <tr><td>Lv.4</td><td>町</td><td>20,070</td></tr>
+      <tr><td>Lv.5</td><td>大きな町</td><td>40,140</td></tr>
+      <tr><td>Lv.6</td><td>市</td><td>60,240</td></tr>
+      <tr><td>Lv.7</td><td>大都市</td><td>80,380</td></tr>
+      <tr><td>Lv.8</td><td>メガシティ</td><td>100,800</td></tr>
+    </table>
+  </section>
+
+  <div class="ad-slot" id="ad-slot-bottom">
+<!-- admax -->
+<script src="https://adm.shinobi.jp/s/4107c007bc1c0bb67e95ca371e45a997"></script>
+<!-- admax -->
+  </div>
+
+  <footer>
+    歩数タウン（GitHub版・単体版）<br>
+    データはこのブラウザに保存されます。ヘルスケア自動同期・ホーム画面連携はありません。
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ===== 歩数タウン GitHub版（単体版） =====
+   ルールはスペース版（ゲームまとめ）と同一：
+   1歩=1TP / 初期5列×5行=25区画 / 拡張は全区画が埋まったときのみ
+   初回5,000TP・以降+5,000TPずつ・最大12列（60区画）
+   解体は建築費の30%返金 / スコア=人口+しあわせ度 / 1日の目標8,000歩 */
+
+var DAILY_GOAL = 8000;
+var GRID_ROWS = 5;
+var INITIAL_COLUMNS = 5;
+var MAX_COLUMNS = 12;
+var STORAGE_KEY = "step-town-github-v1";
+
+var CATALOG = [
+  { id: "house",       name: "小さな家",       desc: "住人が引っ越してくる",   cost: 500,   pop: 1000, joy: 1,  emoji: "🏠", bg: "#fde68a", fg: "#92400e" },
+  { id: "park",        name: "公園",           desc: "みんなの憩いの場",       cost: 800,   pop: 0,    joy: 12, emoji: "🌳", bg: "#bbf7d0", fg: "#166534" },
+  { id: "convenience", name: "コンビニ",       desc: "夜でも明るい安心感",     cost: 1500,  pop: 600,  joy: 6,  emoji: "🏪", bg: "#bfdbfe", fg: "#1e40af" },
+  { id: "apartment",   name: "アパート",       desc: "一気に人口アップ",       cost: 1800,  pop: 2800, joy: 2,  emoji: "🏢", bg: "#e9d5ff", fg: "#6b21a8" },
+  { id: "cafe",        name: "カフェ",         desc: "おしゃれな休憩スポット", cost: 2600,  pop: 800,  joy: 10, emoji: "☕", bg: "#fed7aa", fg: "#9a3412" },
+  { id: "fountain",    name: "噴水広場",       desc: "街の真ん中の癒し",       cost: 3500,  pop: 400,  joy: 18, emoji: "⛲", bg: "#a5f3fc", fg: "#155e75" },
+  { id: "school",      name: "学校",           desc: "子どもたちの声が響く",   cost: 5000,  pop: 2000, joy: 14, emoji: "🏫", bg: "#fef08a", fg: "#854d0e" },
+  { id: "hospital",    name: "病院",           desc: "安心して暮らせる街に",   cost: 6500,  pop: 1600, joy: 16, emoji: "🏥", bg: "#fecdd3", fg: "#9f1239" },
+  { id: "station",     name: "駅",             desc: "街がぐっと都会的に",     cost: 10000, pop: 4000, joy: 15, emoji: "🚉", bg: "#c7d2fe", fg: "#3730a3" },
+  { id: "tower",       name: "タワーマンション", desc: "ランドマーク級の存在感", cost: 20000, pop: 8000, joy: 25, emoji: "🏙️", bg: "#fbcfe8", fg: "#9d174d" }
+];
+var DEF_BY_ID = {};
+CATALOG.forEach(function (d) { DEF_BY_ID[d.id] = d; });
+
+var LEVELS = [
+  { minScore: 0,      name: "開拓地" },
+  { minScore: 5025,   name: "小さな村" },
+  { minScore: 10070,  name: "村" },
+  { minScore: 20070,  name: "町" },
+  { minScore: 40140,  name: "大きな町" },
+  { minScore: 60240,  name: "市" },
+  { minScore: 80380,  name: "大都市" },
+  { minScore: 100800, name: "メガシティ" }
+];
+
+function expandCost(currentColumns) {
+  return 5000 * (currentColumns - INITIAL_COLUMNS + 1);
+}
+
+/* --- JST dates --- */
+function jstDateString(d) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(d);
+}
+function shiftDate(dateStr, days) {
+  var parts = dateStr.split("-").map(Number);
+  var dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+function weekdayOf(dateStr) {
+  return WEEKDAYS[new Date(dateStr + "T00:00:00Z").getUTCDay()];
+}
+function shortDate(dateStr) {
+  var p = dateStr.split("-");
+  return Number(p[1]) + "/" + Number(p[2]);
+}
+function fmt(n) { return n.toLocaleString("ja-JP"); }
+
+/* --- State (localStorage) --- */
+function defaultState() {
+  return { townName: "わたしの街", totalSpent: 0, columns: INITIAL_COLUMNS, days: {}, buildings: {} };
+}
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    var s = JSON.parse(raw);
+    var d = defaultState();
+    if (typeof s.townName === "string" && s.townName) d.townName = s.townName;
+    if (typeof s.totalSpent === "number" && s.totalSpent >= 0) d.totalSpent = Math.floor(s.totalSpent);
+    if (typeof s.columns === "number" && s.columns >= INITIAL_COLUMNS && s.columns <= MAX_COLUMNS) d.columns = Math.floor(s.columns);
+    if (s.days && typeof s.days === "object") {
+      Object.keys(s.days).forEach(function (k) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof s.days[k] === "number" && s.days[k] > 0) d.days[k] = Math.floor(s.days[k]);
+      });
+    }
+    if (s.buildings && typeof s.buildings === "object") {
+      Object.keys(s.buildings).forEach(function (k) {
+        var idx = Number(k);
+        if (Number.isInteger(idx) && idx >= 0 && idx < MAX_COLUMNS * GRID_ROWS && DEF_BY_ID[s.buildings[k]]) {
+          d.buildings[idx] = s.buildings[k];
+        }
+      });
+    }
+    return d;
+  } catch (e) {
+    return defaultState();
+  }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境ではそのまま続行 */ }
+}
+
+var state = loadState();
+var selectedPlot = null;
+
+/* --- Derived values (スペース版 loadTown と同じ計算) --- */
+function derive() {
+  var todayDate = jstDateString(new Date());
+  var totalSteps = 0;
+  Object.keys(state.days).forEach(function (k) { totalSteps += state.days[k]; });
+  var todaySteps = state.days[todayDate] || 0;
+
+  var week = [];
+  for (var i = 6; i >= 0; i--) {
+    var date = shiftDate(todayDate, -i);
+    week.push({ date: date, steps: state.days[date] || 0 });
+  }
+
+  var streak = 0;
+  var cursor = todaySteps > 0 ? todayDate : shiftDate(todayDate, -1);
+  while ((state.days[cursor] || 0) > 0) { streak += 1; cursor = shiftDate(cursor, -1); }
+
+  var population = 0, joy = 0, buildingCount = 0;
+  Object.keys(state.buildings).forEach(function (k) {
+    var def = DEF_BY_ID[state.buildings[k]];
+    if (def) { population += def.pop; joy += def.joy; buildingCount += 1; }
+  });
+  var score = population + joy;
+  var level = 1;
+  LEVELS.forEach(function (l, i) { if (score >= l.minScore) level = i + 1; });
+  var nextDef = LEVELS[level] || null;
+
+  var plotCount = state.columns * GRID_ROWS;
+  var cost = state.columns < MAX_COLUMNS ? expandCost(state.columns) : null;
+
+  var recentDays = Object.keys(state.days).sort().slice(-14).reverse().map(function (date) {
+    return { date: date, steps: state.days[date] };
+  });
+
+  return {
+    todayDate: todayDate, totalSteps: totalSteps, todaySteps: todaySteps,
+    availableTP: totalSteps - state.totalSpent,
+    week: week, streak: streak,
+    population: population, joy: joy, score: score,
+    level: level, levelName: LEVELS[level - 1].name,
+    nextLevelScore: nextDef ? nextDef.minScore : null,
+    buildingCount: buildingCount, plotCount: plotCount, expandCost: cost,
+    recentDays: recentDays, hasAnySteps: Object.keys(state.days).length > 0
+  };
+}
+
+/* --- Actions --- */
+function setNotice(msg) {
+  document.getElementById("notice").textContent = msg || "";
+}
+
+function addManualSteps(steps) {
+  var d = derive();
+  var today = d.todayDate;
+  state.days[today] = (state.days[today] || 0) + steps;
+  saveState();
+  setNotice("今日の歩数に加えました（現在 " + fmt(state.days[today]) + " 歩）。");
+  render();
+}
+
+function buildBuilding(plotIndex, typeId) {
+  var def = DEF_BY_ID[typeId];
+  if (!def) return;
+  if (plotIndex < 0 || plotIndex >= state.columns * GRID_ROWS) return;
+  if (state.buildings[plotIndex]) { setNotice("その区画にはすでに建物があります。"); return; }
+  var d = derive();
+  if (d.availableTP < def.cost) { setNotice("タウンポイントが足りません。もっと歩いて貯めましょう。"); return; }
+  state.buildings[plotIndex] = typeId;
+  state.totalSpent += def.cost;
+  saveState();
+  selectedPlot = null;
+  setNotice("建物を建てました！");
+  render();
+}
+
+function demolishBuilding(plotIndex) {
+  var typeId = state.buildings[plotIndex];
+  if (!typeId) return;
+  var def = DEF_BY_ID[typeId];
+  var refund = def ? Math.floor(def.cost * 0.3) : 0;
+  delete state.buildings[plotIndex];
+  state.totalSpent = Math.max(0, state.totalSpent - refund);
+  saveState();
+  selectedPlot = null;
+  setNotice("取り壊しました。" + fmt(refund) + " TP 戻ってきました。");
+  render();
+}
+
+function expandTown() {
+  if (state.columns >= MAX_COLUMNS) { setNotice("これ以上は拡張できません。"); return; }
+  var plotCount = state.columns * GRID_ROWS;
+  if (Object.keys(state.buildings).length < plotCount) {
+    setNotice("すべての区画が埋まると拡張できます。"); return;
+  }
+  var cost = expandCost(state.columns);
+  var d = derive();
+  if (d.availableTP < cost) { setNotice("タウンポイントが足りません。もっと歩いて貯めましょう。"); return; }
+  state.columns += 1;
+  state.totalSpent += cost;
+  saveState();
+  setNotice("街を拡張しました！ " + fmt(cost) + " TP を使って " + state.columns + " 列になりました。");
+  render();
+}
+
+function renameTown(name) {
+  state.townName = name;
+  saveState();
+  render();
+}
+
+/* --- Rendering --- */
+function el(id) { return document.getElementById(id); }
+
+function render() {
+  var d = derive();
+
+  el("townName").textContent = state.townName;
+  el("levelBadge").textContent = "Lv." + d.level + " " + d.levelName;
+
+  var frac = Math.min(1, d.todaySteps / DAILY_GOAL);
+  var C = 2 * Math.PI * 52;
+  el("ringFg").style.strokeDasharray = String(C);
+  el("ringFg").style.strokeDashoffset = String(C * (1 - frac));
+  el("ringPct").textContent = Math.round(frac * 100) + "%";
+  el("goalRing").setAttribute("aria-label", "今日の歩数 " + fmt(d.todaySteps) + " 歩、目標 " + fmt(DAILY_GOAL) + " 歩");
+  el("todaySteps").textContent = fmt(d.todaySteps);
+  el("goalLeft").textContent = "目標 " + fmt(DAILY_GOAL) + " 歩まで あと " + fmt(Math.max(0, DAILY_GOAL - d.todaySteps)) + " 歩";
+  var sb = el("streakBadge");
+  if (d.streak > 0) { sb.style.display = ""; sb.textContent = "🔥 " + d.streak + " 日連続で歩いています"; }
+  else { sb.style.display = "none"; }
+
+  el("tpChip").textContent = fmt(d.availableTP);
+  el("introBox").style.display = d.hasAnySteps ? "none" : "";
+
+  el("statPop").textContent = fmt(d.population);
+  el("statJoy").textContent = fmt(d.joy);
+  el("statBuildings").textContent = String(d.buildingCount);
+  el("statPlots").textContent = String(d.plotCount);
+  el("statTotal").textContent = fmt(d.totalSteps);
+  el("levelLine").textContent = "街レベル " + d.level + "（" + d.levelName + "）";
+  el("levelNext").textContent = d.nextLevelScore != null
+    ? "次のレベルまで あと " + fmt(d.nextLevelScore - d.score) + " ポイント"
+    : "最高レベル到達！";
+  el("levelBar").style.width = (d.nextLevelScore != null ? Math.min(1, d.score / d.nextLevelScore) * 100 : 100) + "%";
+
+  /* Grid */
+  var grid = el("grid");
+  grid.style.gridTemplateColumns = "repeat(" + state.columns + ", minmax(0, 1fr))";
+  grid.innerHTML = "";
+  var iconSize = state.columns > 7 ? 18 : state.columns > 5 ? 22 : 26;
+  for (var i = 0; i < d.plotCount; i++) {
+    (function (idx) {
+      var typeId = state.buildings[idx];
+      var def = typeId ? DEF_BY_ID[typeId] : null;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "plot" + (def ? "" : " empty") + (selectedPlot === idx ? " selected" : "");
+      btn.setAttribute("aria-label", def ? "区画" + (idx + 1) + ": " + def.name : "区画" + (idx + 1) + ": 空き地");
+      btn.setAttribute("aria-pressed", selectedPlot === idx ? "true" : "false");
+      if (def) btn.style.backgroundColor = def.bg;
+      var emoji = document.createElement("span");
+      emoji.className = "emoji";
+      emoji.style.fontSize = iconSize + "px";
+      emoji.textContent = def ? def.emoji : "";
+      btn.appendChild(emoji);
+      if (state.columns <= 8) {
+        var nm = document.createElement("span");
+        nm.className = "pname";
+        if (def) { nm.textContent = def.name; nm.style.color = def.fg; }
+        else { nm.textContent = "空き地"; }
+        btn.appendChild(nm);
+      }
+      btn.addEventListener("click", function () {
+        selectedPlot = (selectedPlot === idx) ? null : idx;
+        render();
+      });
+      grid.appendChild(btn);
+    })(i);
+  }
+
+  /* Expand area */
+  var ea = el("expandArea");
+  ea.innerHTML = "";
+  if (d.buildingCount >= d.plotCount) {
+    if (d.expandCost != null) {
+      var box = document.createElement("div");
+      box.className = "expand-box";
+      var p = document.createElement("p");
+      p.style.cssText = "margin:0; font-size:.875rem; font-weight:700;";
+      p.textContent = "全部の区画が埋まりました！ TPを使って街を広げられます。";
+      box.appendChild(p);
+      var eb = document.createElement("button");
+      eb.type = "button";
+      eb.className = "expand-btn";
+      eb.textContent = "✨ 1列拡張する（+5区画） 🪙 " + fmt(d.expandCost) + " TP";
+      eb.disabled = d.availableTP < d.expandCost;
+      eb.addEventListener("click", expandTown);
+      box.appendChild(eb);
+      if (d.availableTP < d.expandCost) {
+        var p2 = document.createElement("p");
+        p2.style.cssText = "margin:.4rem 0 0; font-size:.75rem; font-weight:700; opacity:.75;";
+        p2.textContent = "あと " + fmt(d.expandCost - d.availableTP) + " TP で拡張できます";
+        box.appendChild(p2);
+      }
+      ea.appendChild(box);
+    } else {
+      var mp = document.createElement("p");
+      mp.style.cssText = "margin:.75rem 0 0; text-align:center; font-size:.875rem; font-weight:700;";
+      mp.textContent = "街は最大まで広がりました！";
+      ea.appendChild(mp);
+    }
+  }
+
+  renderSheet(d);
+
+  /* Week chart */
+  var weekMax = Math.max.apply(null, [DAILY_GOAL].concat(d.week.map(function (x) { return x.steps; })));
+  var wk = el("week");
+  wk.innerHTML = "";
+  d.week.forEach(function (day) {
+    var col = document.createElement("div");
+    col.className = "col";
+    var v = document.createElement("span");
+    v.className = "v";
+    v.textContent = day.steps > 0 ? fmt(day.steps) : "";
+    var b = document.createElement("div");
+    b.className = "b" + (day.date === d.todayDate ? " today" : "");
+    b.style.height = Math.max(3, (day.steps / weekMax) * 72) + "px";
+    var w = document.createElement("span");
+    w.className = "w" + (day.date === d.todayDate ? " today" : "");
+    w.textContent = weekdayOf(day.date);
+    col.appendChild(v); col.appendChild(b); col.appendChild(w);
+    wk.appendChild(col);
+  });
+
+  /* Recent days */
+  var rec = el("recent");
+  rec.innerHTML = "";
+  d.recentDays.slice(0, 7).forEach(function (day) {
+    var li = document.createElement("li");
+    var left = document.createElement("span");
+    left.className = "d";
+    left.textContent = shortDate(day.date) + "（" + weekdayOf(day.date) + "）";
+    var src = document.createElement("span");
+    src.className = "src";
+    src.textContent = "手入力";
+    left.appendChild(src);
+    var right = document.createElement("span");
+    right.className = "s";
+    right.textContent = fmt(day.steps) + " 歩";
+    li.appendChild(left); li.appendChild(right);
+    rec.appendChild(li);
+  });
+}
+
+function renderSheet(d) {
+  var sheet = el("sheet");
+  if (selectedPlot == null || selectedPlot >= d.plotCount) { sheet.style.display = "none"; sheet.innerHTML = ""; return; }
+  sheet.style.display = "";
+  sheet.innerHTML = "";
+
+  var typeId = state.buildings[selectedPlot];
+  var def = typeId ? DEF_BY_ID[typeId] : null;
+
+  if (def) {
+    var head = document.createElement("div");
+    head.className = "sheet-head";
+    var ic = document.createElement("span");
+    ic.className = "sheet-icon";
+    ic.style.backgroundColor = def.bg;
+    ic.textContent = def.emoji;
+    var tx = document.createElement("div");
+    var h = document.createElement("h2");
+    h.textContent = def.name;
+    var sub = document.createElement("p");
+    sub.style.cssText = "margin:.15rem 0 0; font-size:.875rem; color:var(--dim);";
+    sub.textContent = "人口 +" + fmt(def.pop) + " ・ しあわせ度 +" + def.joy;
+    tx.appendChild(h); tx.appendChild(sub);
+    head.appendChild(ic); head.appendChild(tx);
+    sheet.appendChild(head);
+
+    var db = document.createElement("button");
+    db.type = "button";
+    db.className = "demolish-btn";
+    db.textContent = "🗑️ 取り壊す（" + fmt(Math.floor(def.cost * 0.3)) + " TP 戻ります）";
+    (function (idx) { db.addEventListener("click", function () { demolishBuilding(idx); }); })(selectedPlot);
+    sheet.appendChild(db);
+  } else {
+    var h2 = document.createElement("h2");
+    h2.textContent = "✨ 何を建てる？";
+    sheet.appendChild(h2);
+    var tp = document.createElement("p");
+    tp.style.cssText = "margin:.25rem 0 0; font-size:.875rem; color:var(--dim);";
+    tp.innerHTML = "所持 TP: <strong style='color:#d97706;'>" + fmt(d.availableTP) + " TP</strong>（1歩 = 1 TP）";
+    sheet.appendChild(tp);
+
+    var ul = document.createElement("ul");
+    ul.className = "catalog";
+    CATALOG.forEach(function (cdf) {
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      var affordable = d.availableTP >= cdf.cost;
+      btn.disabled = !affordable;
+      var ci = document.createElement("span");
+      ci.className = "cicon";
+      ci.style.backgroundColor = cdf.bg;
+      ci.textContent = cdf.emoji;
+      var cm = document.createElement("span");
+      cm.className = "cmain";
+      var cn = document.createElement("span"); cn.className = "cname"; cn.textContent = cdf.name;
+      var cd = document.createElement("span"); cd.className = "cdesc"; cd.textContent = cdf.desc;
+      var cs = document.createElement("span"); cs.className = "cstat";
+      cs.textContent = "人口 +" + fmt(cdf.pop) + " ・ しあわせ +" + cdf.joy;
+      cm.appendChild(cn); cm.appendChild(cd); cm.appendChild(cs);
+      var cc = document.createElement("span");
+      cc.className = "ccost" + (affordable ? "" : " short");
+      cc.textContent = "🪙 " + fmt(cdf.cost);
+      btn.appendChild(ci); btn.appendChild(cm); btn.appendChild(cc);
+      (function (idx, tid) { btn.addEventListener("click", function () { buildBuilding(idx, tid); }); })(selectedPlot, cdf.id);
+      li.appendChild(btn);
+      ul.appendChild(li);
+    });
+    sheet.appendChild(ul);
+  }
+
+  var close = document.createElement("button");
+  close.type = "button";
+  close.className = "close-btn";
+  close.textContent = "閉じる";
+  close.addEventListener("click", function () { selectedPlot = null; render(); });
+  sheet.appendChild(close);
+}
+
+/* --- Wire up forms --- */
+el("stepsForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var v = Number(el("stepsInput").value.replace(/[^0-9]/g, ""));
+  if (!isFinite(v) || v < 1) { setNotice("追加する歩数を入力してください。"); return; }
+  el("stepsInput").value = "";
+  addManualSteps(Math.floor(v));
+});
+el("stepsInput").addEventListener("input", function () {
+  el("stepsInput").value = el("stepsInput").value.replace(/[^0-9]/g, "");
+});
+el("renameBtn").addEventListener("click", function () {
+  el("nameInput").value = state.townName;
+  el("nameRow").style.display = "none";
+  el("nameEditRow").style.display = "";
+  el("nameInput").focus();
+});
+el("renameCancel").addEventListener("click", function () {
+  el("nameRow").style.display = "";
+  el("nameEditRow").style.display = "none";
+});
+el("renameForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var name = el("nameInput").value.trim();
+  if (!name) { setNotice("街の名前を入力してください。"); return; }
+  el("nameRow").style.display = "";
+  el("nameEditRow").style.display = "none";
+  renameTown(name.slice(0, 20));
+});
+
+render();
+</script>
+</body>
+</html>
